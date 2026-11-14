@@ -182,3 +182,12 @@ maintainer time behind host verification runs, releases, and documentation — n
 for a paid tier, a hosted service, or telemetry.
 
 Sponsor the project on [GitHub Sponsors](https://github.com/sponsors/himanshu231204).
+
+<!-- gumroad-footer -->
+---
+
+### More free resources
+
+I share free visual notes, agent skills and guides on AI agents, Google ADK, RAG and LLMs.
+
+[![Gumroad](https://img.shields.io/badge/Gumroad-free_notes_%26_skills-ff90e8?style=flat-square&logo=gumroad&logoColor=white)](https://himanshu231204.gumroad.com) → **[himanshu231204.gumroad.com](https://himanshu231204.gumroad.com)**
