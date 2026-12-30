@@ -88,7 +88,8 @@ The repository is both marketplace root and plugin root (`source: "./"`).
 including all seven specialists. Version 1.1.1 made every canonical skill a direct
 child of `.agents/skills/`; core/specialist groups live in `skill-registry.json`. All referenced files are inside the plugin root,
 so copying the repository into Claude Code's plugin cache preserves them. There
-are no symlinks or maintained skill copies.
+are no symlinks. The only skill copy is the generated directory submission folder
+described below, which validation keeps identical to the canonical skills.
 
 Build a standalone plugin ZIP with:
 
@@ -113,6 +114,27 @@ are in its skills. Bootstrap bundles a
 `references/discovery.md` fallback, copied unchanged into standalone and project
 skill packages. It resolves available siblings without assuming the target
 application contains the AIEA source tree.
+
+## Directory submission folder
+
+Anthropic's plugin directory accepts only Markdown, text, JSON, YAML, and image
+files from publishers that are not Verified organizations. It refuses `AGENTS.md`,
+`CLAUDE.md`, scripts such as `.py`, `.js`, and `.mjs`, files with no extension, and
+`package.json` fields outside its list. The repository root needs those files for
+the CLI, tests, and the Codex and OpenCode adapters, so the root is not submitted.
+
+Submit the `plugins/ai-engineering-army/` folder instead. It holds only
+`.claude-plugin/plugin.json` (the root manifest without the `skills` array, so the
+default `skills/` layout applies), the listing icon, the 17 skills under `skills/`,
+`README.md`, and `LICENSE`. Regenerate it after changing a skill or the manifest:
+
+```sh
+python tools/aiea.py directory-plugin
+```
+
+`python tools/aiea.py validate` fails when the folder drifts from its sources, holds
+a file that was not generated, or holds a file type the directory refuses. A
+version bump updates the folder's manifest with the other declared files.
 
 ## Smoke check and updates
 

@@ -22,6 +22,15 @@ python tools/aiea.py package --host opencode --skill aiea-bootstrap --skill secu
 
 `--host` is required and must be `claude-code`, `claude-code-plugin`, `codex`, `codex-plugin`, `opencode`, or `opencode-plugin`. `--output` chooses the directory for the ZIP archive and defaults to `dist/`. Repeat `--skill` to include a selected set; without it, all skills are included.
 
+Regenerate the folder submitted to the Anthropic plugin directory, or only check it:
+
+```sh
+python tools/aiea.py directory-plugin
+python tools/aiea.py directory-plugin --check
+```
+
+The command rewrites `plugins/ai-engineering-army/` from `.claude-plugin/plugin.json`, the listing icon, `.agents/skills/`, and `LICENSE`, and removes any other file there. See the [plugin guide](claude-code-plugin.md#directory-submission-folder).
+
 ## Validation
 
 `validate` checks:

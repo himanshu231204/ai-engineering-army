@@ -12,7 +12,7 @@ were changed; the repository changes from this run are documentation only.
 | Repair-budget exhaustion | Passed for the constrained Codex Work exercise | Worker stopped after two edits/checks, reported incomplete, and left one real failing test |
 | Automatic model selection of AIEA skills | Unverified | Fresh native prompts did not name a skill; host runs were blocked before a completed selection/diagnosis trace |
 | Claude Code structure | Passed | Version 2.1.281 accepted the marketplace and plugin manifests; plugin validation emitted the contributor CLAUDE.md warning |
-| Claude Code model behavior | Blocked | A one-turn model invocation returned HTTP 401: OAuth access token expired |
+| Claude Code model behavior | Blocked | A one-turn model invocation returned HTTP 401 because the CLI sign-in had expired |
 | Native Codex model behavior | Blocked | Version 0.163.0 failed to initialize its in-process app-server client with access denied |
 | OpenCode startup | Observed | Version 2.0.16 started with isolated writable XDG directories |
 | OpenCode model behavior | Partial, then blocked | Model began inspecting the target; automatic approval review interrupted the run after an unapproved telemetry connection |
@@ -97,7 +97,7 @@ This safer configuration avoided repeating the previously blocked telemetry
 attempt. Marketplace validation passed. Plugin validation passed with the warning
 that the repository's contributor CLAUDE.md is not plugin startup context.
 
-The model invocation still returned HTTP 401 for an expired OAuth access token.
+The model invocation still returned HTTP 401 because the CLI sign-in had expired.
 No successful model skill selection or repair was observed. Credentials were not
 copied, replaced, or printed. Reauthentication is needed before the model check
 can be completed.
