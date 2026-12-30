@@ -4,6 +4,8 @@ All notable AIEA changes are recorded here.
 
 ## 1.5.0 - Unreleased
 
+- Added `plugins/ai-engineering-army/`, the folder to submit to the Anthropic plugin directory. It holds only the manifest, icon, skills, readme, and license, because the directory refuses scripts, `AGENTS.md`, and extra `package.json` fields from unverified publishers. `python tools/aiea.py directory-plugin` regenerates it, and validation fails when it drifts or holds a refused file type.
+- Reworded the verification records so they describe an expired CLI sign-in instead of naming an access token, which the directory read as a credential the plugin could send.
 - Made scoped outcomes consistent for static reviews: a defect shown by inspecting source is Failed with the evidence labeled static, and unrun checks are limitations. Validation now rejects any outcome-defining skill document that lacks the shared rule, preventing the copied wording from drifting.
 - Added a disagreement rule to controlled delegation: recheck a disputed fact against the cited source at the same revision, or mark it unresolved and name the decider.
 - Added a reusable bootstrap ledger for revisions, actual skill loads, acceptance evidence, repair history, blockers, and scoped handoffs; it remains in session unless persistence is authorized.

@@ -25,6 +25,16 @@ PLUGIN_NAME = "ai-engineering-army"
 # Claude Code reads as the documentation URL.
 DIRECTORY_ONLY_FIELDS = ("icon", "documentationUrl", "supportUrl",
                           "privacyPolicyUrl", "termsOfServiceUrl")
+# The folder submitted to the Anthropic plugin directory. The directory accepts
+# only Markdown, text, JSON, YAML, and image files from unverified publishers, so
+# the repository's scripts, tests, adapters, and AGENTS.md stay outside it. Its
+# contents are generated from the canonical skills and checked for drift.
+DIRECTORY_PLUGIN_DIR = "plugins/ai-engineering-army"
+DIRECTORY_ALLOWED_SUFFIXES = {".md", ".txt", ".json", ".yaml", ".yml",
+                              ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico"}
+DIRECTORY_ALLOWED_NAMES = {"LICENSE"}
+DIRECTORY_REFUSED_NAMES = {"claude.md", "claude.local.md", "agents.md"}
+DIRECTORY_BINARY_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico"}
 NAME_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 FIELD_PATTERN = re.compile(r"^([a-z][a-z0-9_-]*):(?:[ \t]*(.*))?$")
 VERSION_PATTERN = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$")
@@ -304,6 +314,135 @@ def plugin_errors(root: Path, skills: list[Skill], version: str) -> list[str]:
     return errors
 
 
+def directory_plugin_files(root: Path = ROOT) -> dict[str, bytes]:
+    """Return the exact contents of the directory submission folder, keyed by relative path."""
+    files: dict[str, bytes] = {}
+    plugin = json.loads((root / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    # The submission folder uses Claude Code's default skills/ layout.
+    plugin.pop("skills", None)
+    files[".claude-plugin/plugin.json"] = (json.dumps(plugin, indent=2) + "\n").encode("utf-8")
+    icon = root / ".claude-plugin" / "icon.png"
+    if icon.is_file():
+        files[".claude-plugin/icon.png"] = icon.read_bytes()
+    skills_root = root / ".agents" / "skills"
+    names = []
+    for skill_dir in sorted(path for path in skills_root.iterdir() if path.is_dir()):
+        names.append(skill_dir.name)
+        for file_path in sorted(skill_dir.rglob("*")):
+            if file_path.is_file():
+                relative = PurePosixPath("skills", skill_dir.name, file_path.relative_to(skill_dir).as_posix())
+                files[relative.as_posix()] = file_path.read_bytes()
+    files["LICENSE"] = (root / "LICENSE").read_bytes()
+    skill_lines = "".join(f"- `/{PLUGIN_NAME}:{name}`\n" for name in names)
+    readme = (
+        f"# {plugin.get('displayName', PLUGIN_NAME)}\n\n"
+        f"{plugin.get('description', '')}\n\n"
+        "This folder is the Claude Code plugin as submitted to the Anthropic plugin directory. "
+        "It holds only the manifest, the listing icon, the skills, and the license.\n\n"
+        "Do not edit it by hand. It is generated from the canonical skills in `.agents/skills/` "
+        "with `python tools/aiea.py directory-plugin`, and `python tools/aiea.py validate` "
+        "fails when it drifts from them.\n\n"
+        "## Skills\n\n" + skill_lines + "\n"
+        "## Install\n\n"
+        "In Claude Code 2.1.275 or later:\n\n"
+        "```text\n"
+        f"/plugin install {PLUGIN_NAME} --marketplace himanshu231204/ai-engineering-army\n"
+        "```\n\n"
+        "Start with `/ai-engineering-army:aiea-bootstrap` and give it your task.\n\n"
+        "Developer guide: https://github.com/himanshu231204/ai-engineering-army/blob/main/docs/getting-started.md\n"
+    )
+    files["README.md"] = readme.encode("utf-8")
+    return files
+
+
+def _directory_file_type_error(relative: str) -> str | None:
+    parts = relative.split("/")
+    name = parts[-1]
+    if name.lower() in DIRECTORY_REFUSED_NAMES:
+        return f"{relative}: the plugin directory refuses {name} from unverified publishers"
+    if ".claude" in parts[:-1] and "rules" in parts[:-1]:
+        return f"{relative}: the plugin directory refuses .claude/rules files from unverified publishers"
+    suffix = PurePosixPath(name).suffix.lower()
+    if name in DIRECTORY_ALLOWED_NAMES or suffix in DIRECTORY_ALLOWED_SUFFIXES:
+        return None
+    return f"{relative}: the plugin directory accepts only Markdown, text, JSON, YAML, and image files"
+
+
+def _normalized(relative: str, data: bytes) -> bytes:
+    if PurePosixPath(relative).suffix.lower() in DIRECTORY_BINARY_SUFFIXES:
+        return data
+    return data.replace(b"\r\n", b"\n")
+
+
+def directory_plugin_errors(root: Path = ROOT) -> list[str]:
+    """Check that the submission folder exists, matches its sources, and holds only accepted file types."""
+    folder = root / DIRECTORY_PLUGIN_DIR
+    try:
+        expected = directory_plugin_files(root)
+    except (OSError, ValueError) as error:
+        return [f"{DIRECTORY_PLUGIN_DIR}: cannot build the expected contents ({error})"]
+    errors = [error for error in map(_directory_file_type_error, sorted(expected)) if error]
+    if not folder.is_dir():
+        errors.append(f"{DIRECTORY_PLUGIN_DIR} is missing; run python tools/aiea.py directory-plugin")
+        return errors
+    actual = {path.relative_to(folder).as_posix(): path for path in folder.rglob("*")
+              if path.is_file() or path.is_symlink()}
+    for relative, path in sorted(actual.items()):
+        if path.is_symlink():
+            errors.append(f"{DIRECTORY_PLUGIN_DIR}/{relative}: symlinks are not allowed")
+        elif relative not in expected:
+            errors.append(f"{DIRECTORY_PLUGIN_DIR}/{relative}: not generated from the sources; remove it")
+        elif _normalized(relative, path.read_bytes()) != _normalized(relative, expected[relative]):
+            errors.append(f"{DIRECTORY_PLUGIN_DIR}/{relative}: out of date; run python tools/aiea.py directory-plugin")
+    for relative in sorted(set(expected) - set(actual)):
+        errors.append(f"{DIRECTORY_PLUGIN_DIR}/{relative}: missing; run python tools/aiea.py directory-plugin")
+    return errors
+
+
+def write_directory_plugin(root: Path = ROOT) -> list[str]:
+    """Regenerate the submission folder in place and return the paths written or removed."""
+    folder = root / DIRECTORY_PLUGIN_DIR
+    expected = directory_plugin_files(root)
+    changes: list[str] = []
+    if folder.is_dir():
+        for path in sorted(folder.rglob("*"), reverse=True):
+            relative = path.relative_to(folder).as_posix()
+            if (path.is_file() or path.is_symlink()) and relative not in expected:
+                path.unlink()
+                changes.append(f"removed {relative}")
+            elif path.is_dir() and not path.is_symlink() and not any(path.iterdir()):
+                path.rmdir()
+    for relative, data in sorted(expected.items()):
+        target = folder / relative
+        if target.is_file() and _normalized(relative, target.read_bytes()) == _normalized(relative, data):
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        changes.append(f"wrote {relative}")
+    return changes
+
+
+def command_directory_plugin(args: argparse.Namespace) -> int:
+    if args.check:
+        errors = directory_plugin_errors(ROOT)
+        if errors:
+            print("Directory plugin folder failed:", file=sys.stderr)
+            for error in errors:
+                print(f"- {error}", file=sys.stderr)
+            return 1
+        print(f"{DIRECTORY_PLUGIN_DIR} matches its sources.")
+        return 0
+    try:
+        changes = write_directory_plugin(ROOT)
+    except (OSError, ValueError) as error:
+        print(f"could not write {DIRECTORY_PLUGIN_DIR}: {error}", file=sys.stderr)
+        return 1
+    for change in changes:
+        print(f"  {change}")
+    print(f"{DIRECTORY_PLUGIN_DIR} is up to date ({len(changes)} change(s)).")
+    return 0
+
+
 def outcome_errors(root: Path = ROOT) -> list[str]:
     """Every skill document that defines scoped outcomes must carry the static-evidence rule verbatim."""
     errors: list[str] = []
@@ -330,6 +469,7 @@ def repository_errors(root: Path = ROOT) -> tuple[list[Skill], list[str]]:
     errors.extend(adapter_errors(root, version))
     errors.extend(version_errors(root))
     errors.extend(outcome_errors(root))
+    errors.extend(directory_plugin_errors(root))
 
     for required in REQUIRED_DOCS:
         if not (root / required).is_file():
@@ -857,6 +997,13 @@ def build_parser() -> argparse.ArgumentParser:
     package.add_argument("--output", default="dist", help="output directory (default: dist)")
     package.add_argument("--skill", action="append", help="include one skill by exact name; repeat to select several")
     package.set_defaults(handler=command_package)
+
+    directory = commands.add_parser(
+        "directory-plugin",
+        help="regenerate the plugin folder submitted to the Anthropic plugin directory",
+    )
+    directory.add_argument("--check", action="store_true", help="only report drift; write nothing")
+    directory.set_defaults(handler=command_directory_plugin)
 
     release = commands.add_parser("release", help="prepare all host ZIPs, release notes, and SHA256SUMS locally")
     release.add_argument("--output", help="new output directory (default: dist/release-<version>)")

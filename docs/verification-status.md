@@ -47,7 +47,7 @@ describe that earlier attempt; they do not override the later host-specific evid
 | Bootstrap-only packages | Discovery reference preserved for every target; no extra skills included |
 | Candidate Claude startup inventory | All nine namespaced AIEA skills appeared in the startup event |
 | Candidate native marketplace/ZIP validation | Attempted; completion not established after automatic approval review stopped the CLI |
-| Model-driven repair | Not completed: the CLI returned 401 because its OAuth token had expired |
+| Model-driven repair | Not completed: the CLI returned HTTP 401 because its sign-in had expired |
 | Codex and OpenCode inventories | Unrun; CLI startup encountered filesystem access errors |
 | Specialist, delegation, and missing-skill behavior | Unrun; no behavioral pass is claimed |
 
@@ -92,7 +92,7 @@ source commit `8d64706`.
 | Exhaustion stop | Worker made exactly two permitted one-behavior repairs, stopped with one failing test, and reported incomplete |
 | Independent verification | Lead recheck confirmed the residual failure and unchanged test/requirement hashes; no third fix occurred |
 | Claude 2.1.281 structure | Marketplace validation passed; plugin validation passed with the contributor CLAUDE.md warning, with nonessential traffic disabled |
-| Claude model run | Blocked by expired OAuth access token, HTTP 401 |
+| Claude model run | Blocked: the CLI sign-in had expired, HTTP 401 |
 | Native Codex 0.163.0 | Blocked by local access denial during in-process app-server initialization |
 | OpenCode 2.0.16 | Started in isolated writable data directories and began model/tool reads; automatic approval review stopped its attempted App Center telemetry connection before completion |
 | Automatic triggering | Unverified: no completed native model/tool trace selecting and loading AIEA skills was obtained |

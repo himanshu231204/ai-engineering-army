@@ -44,6 +44,9 @@ python tools/aiea.py list
 python tools/aiea.py package --host claude-code
 python tools/aiea.py package --host codex
 python tools/aiea.py package --host opencode
+python tools/aiea.py directory-plugin
 ```
+
+`plugins/ai-engineering-army/` is generated for the Anthropic plugin directory. Never edit it by hand; change the sources and run `python tools/aiea.py directory-plugin`.
 
 The package command refuses to overwrite an existing archive. Use `docs/cli.md` and `docs/release.md` for details. Do not invent application build commands; this repository contains no application.
